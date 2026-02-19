@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tcfp-tokenizer"
+version = "0.1.0"
+description = "Code tokenizer aligned to TCFP FP8 tensor core training formats"
+requires-python = ">=3.10"
+keywords = ["tokenizer", "bpe", "fp8", "tensor-cores", "code"]
+dependencies = [
+    "tokenizers>=0.19.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "ruff>=0.4.0"]
+
+[tool.setuptools.packages.find]
+include = ["tcfp_tokenizer*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]  # pytest.importorskip requires imports after skip guard
+
+[tool.basedpyright]
+pythonVersion = "3.10"
+typeCheckingMode = "standard"
+pythonPlatform = "Windows"
+extraPaths = [
+    "C:\\Users\\bwiem\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages",
+]

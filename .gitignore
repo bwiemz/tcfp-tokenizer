@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Testing / linting caches
+.pytest_cache/
+.ruff_cache/
+.benchmarks/
+
+# Trained tokenizer outputs
+tokenizer_output/
+
+# OS
+.DS_Store
+Thumbs.db
