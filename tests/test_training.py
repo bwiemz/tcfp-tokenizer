@@ -134,6 +134,11 @@ class TestTrainTokenizer:
         # Output file exists
         assert (tmp_path / "output" / "tcfp_tokenizer.json").exists()
 
+        # Post-processor configured: encode with add_special_tokens wraps BOS/EOS
+        encoded = tok.encode("test", add_special_tokens=True)
+        assert encoded.ids[0] == SPECIAL_TOKENS["<|bos|>"]
+        assert encoded.ids[-1] == SPECIAL_TOKENS["<|eos|>"]
+
     def test_roundtrip_fidelity(self, tiny_corpus_file: Path, tmp_path: Path) -> None:
         """Verify encode → decode roundtrip on training data."""
         config = TokenizerConfig(
@@ -154,6 +159,8 @@ class TestTrainTokenizer:
         ]
 
         for sample in samples:
-            encoded = tok.encode(sample)
+            # No BOS/EOS wrapping — pure content roundtrip.
+            # skip_special_tokens not needed since no specials are in ids.
+            encoded = tok.encode(sample, add_special_tokens=False)
             decoded = tok.decode(encoded.ids)
             assert decoded == sample, f"Roundtrip failed: {sample!r} -> {decoded!r}"

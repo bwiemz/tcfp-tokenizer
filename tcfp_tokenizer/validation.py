@@ -100,9 +100,18 @@ class ValidationReport:
                 f"Space-prefixed operators: {', '.join(self.space_prefixed_operators)}"
             )
         for lang, kws in self.keyword_single_tokens.items():
-            lines.append(f"{lang} single-token keywords: {', '.join(kws)}")
+            lines.append(f"{lang} bare keywords: {', '.join(kws)}")
+        if self.space_prefixed_keywords or self.space_prefixed_operators:
+            lines.append(
+                "Space-prefixed results below are more predictive of "
+                "real-world quality"
+            )
+            lines.append(
+                "(keywords in code almost always appear after "
+                "indentation/spaces):"
+            )
         for lang, kws in self.space_prefixed_keywords.items():
-            lines.append(f"{lang} space-prefixed keywords: {', '.join(kws)}")
+            lines.append(f"  {lang} ' keyword': {', '.join(kws)}")
         return "\n".join(lines)
 
 

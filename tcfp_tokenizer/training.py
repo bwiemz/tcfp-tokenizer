@@ -8,14 +8,16 @@ result as a single JSON file.
 
 from __future__ import annotations
 
+import tempfile
 from pathlib import Path
 
 from tokenizers import Regex, Tokenizer, models, trainers
 from tokenizers.decoders import ByteLevel as ByteLevelDecoder
 from tokenizers.pre_tokenizers import ByteLevel, Sequence, Split
+from tokenizers.processors import TemplateProcessing
 
 from tcfp_tokenizer.config import TokenizerConfig
-from tcfp_tokenizer.constants import PRETOKENIZE_REGEX
+from tcfp_tokenizer.constants import PRETOKENIZE_REGEX, SPECIAL_TOKENS
 from tcfp_tokenizer.special_tokens import register_special_tokens
 
 
@@ -30,8 +32,18 @@ def build_tokenizer_pipeline(
        contractions, words, individual digits, punctuation runs, and
        whitespace groups.  ``behavior="isolated"`` prevents BPE merges
        across segment boundaries.
+
+       Note: the regex is designed to be exhaustive for ASCII and common
+       Unicode.  Any character not matched by the regex is silently
+       dropped (``behavior="isolated"``).  This is fine for code
+       (ASCII-dominant) but exotic Unicode may be lost.
+
     2. **ByteLevel** — maps every byte to a visible Unicode character so
        the BPE operates on a closed 256-symbol alphabet with no UNK.
+
+    No normalizer is set.  This is intentional: normalisers (NFKC,
+    lowercase, etc.) destroy code semantics like case-sensitive
+    identifiers and operator distinctions.
 
     Returns
     -------
@@ -65,6 +77,34 @@ def build_tokenizer_pipeline(
     )
 
     return tokenizer, trainer
+
+
+def _configure_post_training(tokenizer: Tokenizer) -> None:
+    """Configure post-processor and padding after special tokens are registered.
+
+    Sets up:
+    - **TemplateProcessing** — ``encode(text, add_special_tokens=True)``
+      wraps output in ``<|bos|> ... <|eos|>`` automatically.
+    - **Padding** — enables ``pad_id`` / ``pad_token`` so batch encoding
+      and HF DataCollators work out of the box.
+
+    Truncation is intentionally NOT set here because max sequence
+    length is model-dependent, not tokenizer-dependent.
+    """
+    tokenizer.post_processor = TemplateProcessing(
+        single="<|bos|> $A <|eos|>",
+        pair="<|bos|> $A <|eos|> $B <|eos|>",
+        special_tokens=[
+            ("<|bos|>", SPECIAL_TOKENS["<|bos|>"]),
+            ("<|eos|>", SPECIAL_TOKENS["<|eos|>"]),
+        ],
+    )
+
+    tokenizer.enable_padding(
+        pad_id=SPECIAL_TOKENS["<|pad|>"],
+        pad_token="<|pad|>",
+        direction="right",  # right-pad for decoder-only (GPT-style) models
+    )
 
 
 def train_tokenizer(
@@ -101,9 +141,25 @@ def train_tokenizer(
     # Add 64 special tokens at IDs 49088-49151
     register_special_tokens(tokenizer)
 
-    # Persist
+    # Configure BOS/EOS post-processor and padding
+    _configure_post_training(tokenizer)
+
+    # Persist — save to temp file first, then rename for atomicity.
+    # Protects against disk-full / permission errors losing a long
+    # training run.
     config.output_dir.mkdir(parents=True, exist_ok=True)
     output_path = config.output_dir / config.tokenizer_filename
-    tokenizer.save(str(output_path))
+    fd, tmp_path = tempfile.mkstemp(
+        dir=str(config.output_dir), suffix=".tmp"
+    )
+    try:
+        import os
+
+        os.close(fd)
+        tokenizer.save(tmp_path)
+        Path(tmp_path).replace(output_path)
+    except BaseException:
+        Path(tmp_path).unlink(missing_ok=True)
+        raise
 
     return tokenizer

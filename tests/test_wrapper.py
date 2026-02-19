@@ -71,9 +71,11 @@ class TestTCFPTokenizer:
 
     def test_decode_batch(self, trained_tokenizer_path: Path) -> None:
         tok = TCFPTokenizer(trained_tokenizer_path)
-        texts = ["hello", "world"]
+        # Unequal-length inputs to exercise padding in batch encoding
+        texts = ["hi", "def foo():"]
         batch_ids = tok.encode_batch(texts)
-        decoded = tok.decode_batch(batch_ids)
+        # skip_special_tokens strips pad tokens added by batch padding
+        decoded = tok.decode_batch(batch_ids, skip_special_tokens=True)
         assert decoded == texts
 
     def test_inner_property(self, trained_tokenizer_path: Path) -> None:
@@ -128,3 +130,33 @@ class TestTCFPTokenizer:
             [SPECIAL_TOKENS["<|pad|>"], SPECIAL_TOKENS["<|eos|>"]]
         )
         assert tokens == ["<|pad|>", "<|eos|>"]
+
+    # ── Post-processor and padding tests ───────────────────────────
+
+    def test_add_special_tokens_wraps_bos_eos(
+        self, trained_tokenizer_path: Path
+    ) -> None:
+        """encode(add_special_tokens=True) should wrap with BOS/EOS."""
+        tok = TCFPTokenizer(trained_tokenizer_path)
+        ids = tok.encode("hello", add_special_tokens=True)
+        assert ids[0] == tok.bos_id
+        assert ids[-1] == tok.eos_id
+
+    def test_add_special_tokens_false_no_bos_eos(
+        self, trained_tokenizer_path: Path
+    ) -> None:
+        """encode(add_special_tokens=False) should NOT add BOS/EOS."""
+        tok = TCFPTokenizer(trained_tokenizer_path)
+        ids = tok.encode("hello", add_special_tokens=False)
+        assert ids[0] != tok.bos_id
+        assert ids[-1] != tok.eos_id
+
+    def test_batch_padding(self, trained_tokenizer_path: Path) -> None:
+        """Batch encoding should pad shorter sequences to uniform length."""
+        tok = TCFPTokenizer(trained_tokenizer_path)
+        texts = ["short", "this is a longer sentence with more tokens"]
+        batch_ids = tok.encode_batch(texts)
+        # All sequences should be same length (padded)
+        assert len(batch_ids[0]) == len(batch_ids[1])
+        # Shorter sequence should contain pad tokens
+        assert tok.pad_id in batch_ids[0]

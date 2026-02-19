@@ -25,7 +25,17 @@ def _build_token_list() -> list[AddedToken]:
     making the token self-documenting (e.g. ``<|reserved_49095|>`` is
     clearly in the special-token block at ID 49095).
     """
-    id_to_name: dict[int, str] = {v: k for k, v in SPECIAL_TOKENS.items()}
+    # Detect duplicate IDs in SPECIAL_TOKENS at runtime (defense-in-depth;
+    # test_constants also checks this, but this catches misconfigurations
+    # even if tests aren't run).
+    id_to_name: dict[int, str] = {}
+    for name, token_id in SPECIAL_TOKENS.items():
+        if token_id in id_to_name:
+            raise ValueError(
+                f"Duplicate special token ID {token_id}: "
+                f"{id_to_name[token_id]!r} and {name!r}"
+            )
+        id_to_name[token_id] = name
 
     tokens: list[AddedToken] = []
     for token_id in range(SPECIAL_TOKEN_START_ID, VOCAB_SIZE):
